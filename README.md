@@ -307,31 +307,6 @@ triton-spark-server/
     └── weights/              # RVC voice models
 ```
 
-## Development
-
-### Modifying Code
-
-```bash
-# Changes are reflected immediately (volume mounted)
-# Restart to reload:
-docker restart voice_server
-
-# Or restart just the API:
-docker exec -it voice_server pkill -f uvicorn
-docker exec -it voice_server /bin/bash /workspace/scripts/start_services.sh
-```
-
-### Download Assets
-
-```bash
-# Download HuBERT, RMVPE, etc.
-docker exec -it voice_server python3 /workspace/tools/download_all_assets.py --rvc-only
-
-# Download specific voice model
-docker exec -it voice_server python3 /workspace/tools/download_all_assets.py \
-  --rvc-model "https://huggingface.co/username/model/resolve/main/model.zip"
-```
-
 ## License & Credits
 
 ### License
