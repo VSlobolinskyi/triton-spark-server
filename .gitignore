@@ -91,3 +91,6 @@ struct.txt
 *.log
 .DS_Store
 Thumbs.db
+
+# Local agent and editor settings
+.claude/settings.local.json

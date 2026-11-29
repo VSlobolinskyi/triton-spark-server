@@ -2,6 +2,8 @@
 
 A high-performance voice synthesis server combining Spark TTS (Text-to-Speech) with RVC (Retrieval-based Voice Conversion) for custom voice generation. The system uses NVIDIA Triton Inference Server for efficient TTS model serving and provides HTTP streaming APIs.
 
+Built as my university qualification project at the University of Latvia, alongside my bachelor thesis on emotion annotation for expressive speech synthesis.
+
 ## Overview
 
 This project integrates:
@@ -310,12 +312,19 @@ triton-spark-server/
 ## License & Credits
 
 ### License
-- **Spark TTS**: Apache License 2.0 (see [sparktts/LICENSE](sparktts/LICENSE))
-- **RVC**: Various open-source licenses
+- **This project's own code:** Apache License 2.0 ([LICENSE](LICENSE)).
+- **`sparktts/`** and the Triton model repository in **`triton/`** are adapted from
+  [Spark-TTS](https://github.com/SparkAudio/Spark-TTS) (its `runtime/triton_trtllm`), Apache License 2.0
+  ([sparktts/LICENSE](sparktts/LICENSE)).
+- **`rvc/`** includes inference code adapted from
+  [Retrieval-based-Voice-Conversion-WebUI](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI),
+  MIT License ([rvc/LICENSE](rvc/LICENSE)).
+- **Model weights** are not included; they are downloaded at run time and keep their own licences. Check each model
+  card on Hugging Face (Spark-TTS-0.5B, the RVC assets, your voice model) before any use beyond personal research.
 
 ### Credits
-- **Spark TTS** - High-quality neural TTS model
-- **RVC** - Retrieval-based voice conversion
+- **Spark TTS** (SparkAudio) - High-quality neural TTS model
+- **RVC** (RVC-Project) - Retrieval-based voice conversion
 - **NVIDIA Triton** - Inference server infrastructure
 
 **For complete setup instructions and examples, see the [Colab notebook](colab/triton_spark_rvc_unified.ipynb).**
