@@ -18,6 +18,7 @@ Environment:
 import os
 import sys
 import argparse
+import hashlib
 import subprocess
 from pathlib import Path
 from typing import Optional
@@ -31,14 +32,20 @@ import requests
 
 # HuggingFace model for Spark TTS
 SPARK_HF_REPO = "SparkAudio/Spark-TTS-0.5B"
+SPARK_HF_REVISION = "642071559bfc6346c2359d19dcb6be3f9dd8a05d"
 
 # RVC model download URLs
-RVC_DOWNLOAD_LINK = "https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/"
+RVC_DOWNLOAD_LINK = "https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/e6d0c1a17da07c33557852f9dfa2bd44cc75737d/"
 
-# Required RVC models
+# Required RVC models and their SHA-256. Loading a .pt file can run code inside it, so only these exact files are used.
 RVC_REQUIRED_MODELS = {
-    "hubert": ["hubert_base.pt"],
-    "rmvpe": ["rmvpe.pt", "rmvpe.onnx"],
+    "hubert": {
+        "hubert_base.pt": "f54b40fd2802423a5643779c4861af1e9ee9c1564dc9d32f54f20b5ffba7db96",
+    },
+    "rmvpe": {
+        "rmvpe.pt": "6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193",
+        "rmvpe.onnx": "5370e71ac80af8b4b7c793d27efd51fd8bf962de3a7ede0766dac0befa3660fd",
+    },
 }
 
 
@@ -47,9 +54,21 @@ RVC_REQUIRED_MODELS = {
 # Utility Functions
 # =============================================================================
 
-def download_file(url: str, dest_path: Path, desc: str = None) -> bool:
-    """Download a file with progress indication."""
-    if dest_path.exists():
+def matches_sha256(path: Path, expected: str) -> bool:
+    """Whether a file is exactly the one expected."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    if digest.hexdigest() == expected.lower():
+        return True
+    print(f"\n  [ERROR] {path.name} is not the expected file: its SHA-256 is {digest.hexdigest()}")
+    return False
+
+
+def download_file(url: str, dest_path: Path, sha256: str, desc: str = None) -> bool:
+    """Download a file with progress indication, and keep it only if its hash matches."""
+    if dest_path.exists() and matches_sha256(dest_path, sha256):
         print(f"  [SKIP] {dest_path.name} already exists")
         return True
 
@@ -70,8 +89,11 @@ def download_file(url: str, dest_path: Path, desc: str = None) -> bool:
                         pct = downloaded * 100 // total
                         print(f"\r  [DOWNLOAD] {desc or dest_path.name}... {pct}%", end="")
 
-            print(f"\r  [DONE] {dest_path.name}" + " " * 20)
-            return True
+        if not matches_sha256(dest_path, sha256):
+            dest_path.unlink()
+            return False
+        print(f"\r  [DONE] {dest_path.name}" + " " * 20)
+        return True
 
     except Exception as e:
         print(f"\n  [ERROR] Failed to download {url}: {e}")
@@ -110,7 +132,7 @@ def download_spark_model(model_dir: Path) -> bool:
     try:
         print("  [INFO] Using huggingface-cli...")
         result = subprocess.run(
-            ["huggingface-cli", "download", SPARK_HF_REPO, "--local-dir", str(model_dir)],
+            ["huggingface-cli", "download", SPARK_HF_REPO, "--revision", SPARK_HF_REVISION, "--local-dir", str(model_dir)],
             check=True
         )
         print("  [DONE] Spark-TTS-0.5B downloaded successfully")
@@ -122,7 +144,7 @@ def download_spark_model(model_dir: Path) -> bool:
     try:
         print("  [INFO] Using huggingface_hub Python API...")
         from huggingface_hub import snapshot_download
-        snapshot_download(repo_id=SPARK_HF_REPO, local_dir=str(model_dir))
+        snapshot_download(repo_id=SPARK_HF_REPO, revision=SPARK_HF_REVISION, local_dir=str(model_dir))
         print("  [DONE] Spark-TTS-0.5B downloaded successfully")
         return True
     except Exception as e:
@@ -145,9 +167,9 @@ def download_rvc_assets(assets_dir: Path) -> bool:
     # Download required models
     for subdir, models in RVC_REQUIRED_MODELS.items():
         dest_dir = assets_dir / subdir
-        for model in models:
+        for model, sha256 in models.items():
             url = f"{RVC_DOWNLOAD_LINK}{model}"
-            if not download_file(url, dest_dir / model, f"{subdir}/{model}"):
+            if not download_file(url, dest_dir / model, sha256, f"{subdir}/{model}"):
                 success = False
 
     if success:
@@ -159,7 +181,7 @@ def download_rvc_assets(assets_dir: Path) -> bool:
 # RVC Voice Model Download
 # =============================================================================
 
-def download_rvc_voice_model(url: str, assets_dir: Path, logs_dir: Path) -> bool:
+def download_rvc_voice_model(url: str, assets_dir: Path, logs_dir: Path, sha256: str = None) -> bool:
     """
     Download and extract an RVC voice model from a zip URL.
 
@@ -167,6 +189,7 @@ def download_rvc_voice_model(url: str, assets_dir: Path, logs_dir: Path) -> bool
         url: URL to the zip file (e.g., HuggingFace)
         assets_dir: Directory for RVC assets (contains weights/)
         logs_dir: Directory for logs and index files
+        sha256: The zip's expected SHA-256; any other file is refused
     """
     import tempfile
     import zipfile
@@ -220,6 +243,13 @@ def download_rvc_voice_model(url: str, assets_dir: Path, logs_dir: Path) -> bool
         if tmp_path.exists():
             tmp_path.unlink()
         return False
+
+    if sha256:
+        if not matches_sha256(tmp_path, sha256):
+            tmp_path.unlink()
+            return False
+    else:
+        print("  [WARN] No --rvc-model-sha256 given: a voice model can run code when loaded, so use one you trust")
 
     # Verify it's a valid zip before extraction
     if not zipfile.is_zipfile(tmp_path):
@@ -296,6 +326,10 @@ def main():
         help="URL to RVC voice model zip to download"
     )
     parser.add_argument(
+        "--rvc-model-sha256", type=str,
+        help="Expected SHA-256 of that zip; any other file is refused"
+    )
+    parser.add_argument(
         "--spark-dir", type=str,
         default=os.environ.get("SPARK_MODEL_DIR", "./pretrained_models/Spark-TTS-0.5B"),
         help="Directory for Spark model"
@@ -338,7 +372,7 @@ def main():
 
     # Download specific RVC voice model if provided
     if args.rvc_model:
-        if not download_rvc_voice_model(args.rvc_model, assets_dir, logs_dir):
+        if not download_rvc_voice_model(args.rvc_model, assets_dir, logs_dir, args.rvc_model_sha256):
             success = False
 
     print("\n" + "=" * 60)

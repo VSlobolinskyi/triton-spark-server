@@ -223,6 +223,10 @@ async def lifespan(app: FastAPI):
 # FastAPI App
 # ============================================================================
 
+# A 10 second reference recording is about 2 MB
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
+
 async def require_api_key(request: Request):
     """Refuse a request without the server's key, when VOICE_API_KEY sets one.
 
@@ -244,7 +248,30 @@ app = FastAPI(
     dependencies=[Depends(require_api_key)],
 )
 
-# CORS middleware for cross-origin requests (needed for ngrok/remote access)
+class UploadLimit:
+    """Refuses a body over MAX_UPLOAD_BYTES, or of unknown size, before any of it is read."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            headers = dict(scope["headers"])
+            size = headers.get(b"content-length", b"0")
+            refusal = None
+            if b"transfer-encoding" in headers:
+                refusal = JSONResponse({"detail": "Send a Content-Length"}, status_code=411)
+            elif not size.isdigit() or int(size) > MAX_UPLOAD_BYTES:
+                refusal = JSONResponse({"detail": "Upload too large"}, status_code=413)
+            if refusal:
+                await refusal(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(UploadLimit)
+
+# CORS middleware for cross-origin requests (needed for ngrok/remote access). Added last, so it wraps refusals too.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

@@ -101,7 +101,8 @@ docker run --gpus all -it --rm \
   nvcr.io/nvidia/tritonserver:25.02-trtllm-python-py3 \
   /bin/bash -c "cd /workspace && \
   python3 tools/download_all_assets.py \
-    --rvc-model 'https://huggingface.co/Juneuarie/SilverWolfEN/resolve/main/SilverWolf.zip?download=true'"
+    --rvc-model 'https://huggingface.co/Jammings36/SilverWolfEN/resolve/30e2ea082bf2f241f8324f195980e89a274c20f9/SilverWolf.zip' \
+    --rvc-model-sha256 6876fdf24625d4d62d4cfdd83fe5c7e78a9fa7667ac45a3598141c6a94b2e957"
 ```
 
 **Important**: Verify the model includes both files:
