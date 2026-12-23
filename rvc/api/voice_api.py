@@ -29,6 +29,7 @@ import json
 import base64
 import logging
 import argparse
+import secrets
 import tempfile
 from typing import Optional, List
 from contextlib import asynccontextmanager
@@ -36,7 +37,7 @@ from contextlib import asynccontextmanager
 import numpy as np
 import soundfile as sf
 import soxr
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks
+from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File, Form, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -222,11 +223,25 @@ async def lifespan(app: FastAPI):
 # FastAPI App
 # ============================================================================
 
+async def require_api_key(request: Request):
+    """Refuse a request without the server's key, when VOICE_API_KEY sets one.
+
+    /health stays open: start_services.sh polls it before anyone has the key.
+    """
+    expected = os.environ.get("VOICE_API_KEY", "")
+    if not expected or request.url.path == "/health":
+        return
+    given = request.headers.get("X-API-Key", "")
+    if not secrets.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Missing or wrong X-API-Key header")
+
+
 app = FastAPI(
     title="Voice Synthesis API",
     description="TTS + RVC voice synthesis service",
     version="1.0.0",
     lifespan=lifespan,
+    dependencies=[Depends(require_api_key)],
 )
 
 # CORS middleware for cross-origin requests (needed for ngrok/remote access)

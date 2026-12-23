@@ -14,6 +14,7 @@
 #   RVC_WORKERS       - Number of RVC workers (default: 2)
 #   TRITON_MODEL_REPO - Triton model repository path
 #   API_PORT          - HTTP API port (default: 8080)
+#   VOICE_API_KEY     - Key every request but /health must send as X-API-Key (default: none, open)
 # =============================================================================
 
 set -e

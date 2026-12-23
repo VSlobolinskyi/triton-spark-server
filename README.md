@@ -66,7 +66,11 @@ This project integrates:
 
 For the fastest setup, use the Google Colab notebook:
 
-**[Open Colab Notebook](colab/triton_spark_rvc_unified.ipynb)**
+**[Open the notebook in Colab](https://colab.research.google.com/github/VSlobolinskyi/triton-spark-server/blob/main/colab/triton_spark_rvc_unified.ipynb)** ([view the file](colab/triton_spark_rvc_unified.ipynb))
+
+The notebook generates an API key for the server and, in cell 4.4, prints a link that opens [Chirp](https://chirp-voice-app.web.app) with the server's address and key filled in.
+
+To protect a server you start yourself, set `VOICE_API_KEY`: every request except `GET /health` must then send it in the `X-API-Key` header. Without the variable the server is open.
 
 1. Select GPU runtime (T4 minimum, 10GB VRAM)
 2. Run cells sequentially (for api run up to section 4, stopping before section 5)
